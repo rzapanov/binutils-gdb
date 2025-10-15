@@ -4091,14 +4091,21 @@ open_proc_mem_file (ptid_t ptid)
 
   int fd = gdb_open_cloexec (filename, O_RDWR | O_LARGEFILE, 0).release ();
 
-  if (fd == -1)
-    {
-      warning (_("opening /proc/PID/mem file for lwp %d.%ld failed: %s (%d)"),
-	       ptid.pid (), ptid.lwp (),
-	       safe_strerror (errno), errno);
-      return;
-    }
+  if (fd != -1) goto opened;
 
+  xsnprintf (filename, sizeof filename,
+	     "/proc/%d/mem", ptid.pid ());
+
+  fd = gdb_open_cloexec (filename, O_RDWR | O_LARGEFILE, 0).release ();
+
+  if (fd != -1) goto opened;
+
+  warning (_("opening /proc/PID/mem file for lwp %d.%ld failed: %s (%d)"),
+           ptid.pid (), ptid.lwp (),
+           safe_strerror (errno), errno);
+  return;
+
+opened:
   proc_mem_file_map.emplace (std::piecewise_construct,
 			     std::forward_as_tuple (ptid.pid ()),
 			     std::forward_as_tuple (ptid, fd));
